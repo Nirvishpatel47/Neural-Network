@@ -3,12 +3,19 @@ import random, math
 from Datasets import Dataset
 
 class Neural_Network:
-    def __init__(self, architecture, activation_function="sigmoid", learning_rate=0.01):
+    def __init__(self, architecture, optimizer: str, activation_function="sigmoid", learning_rate=0.01):
         self.architecture = architecture
+        self.optimizer = optimizer
         self.lr = learning_rate
         self.activation = activation_function
+        self.t = 0
         self.weights = [[[random.uniform(-0.5, 0.5) for _ in range(architecture[l-1])] for _ in range(architecture[l])] for l in range(1, len(architecture))]
         self.biases = [[random.uniform(-0.5, 0.5) for _ in range(architecture[l])] for l in range(1, len(architecture))]
+        if self.optimizer == "Adam":
+            self.m_weights = [[[0.0 for _ in range(architecture[l-1])] for _ in range(architecture[l])] for l in range(1, len(architecture))]
+            self.v_weights = [[[0.0 for _ in range(architecture[l-1])] for _ in range(architecture[l])] for l in range(1, len(architecture))]
+            self.m_biases = [[0.0 for _ in range(architecture[l])] for l in range(1, len(architecture))]
+            self.v_biases = [[0.0 for _ in range(architecture[l])] for l in range(1, len(architecture))]
 
     # Activation functions
     def activate(self, x):
@@ -44,11 +51,28 @@ class Neural_Network:
         for l in range(len(self.weights) - 1, 0, -1):
             next_delta = [self.derivative(a) * sum(self.weights[l][j][i] * deltas[0][j] for j in range(len(deltas[0]))) for i, a in enumerate(self.values[l])]
             deltas.insert(0, next_delta)
-        for l in range(len(self.weights)):
-            for j in range(len(self.weights[l])):
-                for k in range(len(self.weights[l][j])):
-                    self.weights[l][j][k] -= self.lr * deltas[l][j] * self.values[l][k]
-                self.biases[l][j] -= self.lr * deltas[l][j]
+
+        if self.optimizer == "Adam":
+            self.t += 1
+            for l in range(len(self.weights)):
+                for j in range(len(self.weights[l])):
+                    for k in range(len(self.weights[l][j])):
+                        self.m_weights[l][j][k] =  (0.9 * self.m_weights[l][j][k]) + (0.1 * deltas[l][j] * self.values[l][k])
+                        self.v_weights[l][j][k] = (0.999 * self.v_weights[l][j][k]) + (0.001 * (deltas[l][j] * self.values[l][k]) ** 2)
+                        m_hat = self.m_weights[l][j][k] / (1 - 0.9 ** self.t)
+                        v_hat = self.v_weights[l][j][k] / (1 - 0.999 ** self.t)
+                        self.weights[l][j][k] -= self.lr * m_hat / (math.sqrt(v_hat) + 1e-8)
+                    self.m_biases[l][j] = (0.9 * self.m_biases[l][j]) + (0.1 * deltas[l][j])
+                    self.v_biases[l][j] = (0.999 * self.v_biases[l][j]) + (0.001 * deltas[l][j] ** 2)
+                    m_hat_b = self.m_biases[l][j] / (1 - 0.9 ** self.t)
+                    v_hat_b = self.v_biases[l][j] / (1 - 0.999 ** self.t)
+                    self.biases[l][j] -= self.lr * m_hat_b / (math.sqrt(v_hat_b) + 1e-8)
+        else:
+            for l in range(len(self.weights)):
+                for j in range(len(self.weights[l])):
+                    for k in range(len(self.weights[l][j])):
+                        self.weights[l][j][k] -= self.lr * deltas[l][j] * self.values[l][k]
+                    self.biases[l][j] -= self.lr * deltas[l][j]
 
     # Train on one sample
     def train(self, inputs, target):
@@ -73,9 +97,9 @@ class Neural_Network:
 
 
 # Example
-nn = Neural_Network([10, 64, 32, 16, 1], activation_function="tanh", learning_rate=0.1)
+nn = Neural_Network([2, 16 , 1], optimizer="Adam", activation_function="tanh", learning_rate=0.1)
 
-data = Dataset("diabetes")
+data = Dataset("xor")
 
 X = data.x
 Y = data.y
@@ -86,3 +110,5 @@ data.describe()
 nn.fit(X, Y, epochs=100)
 
 print(X[1], "-> ", nn.predict(X[1]))
+print(X[2], "-> ", nn.predict(X[2]))
+print(X[3], "-> ", nn.predict(X[3]))
