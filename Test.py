@@ -1,29 +1,39 @@
-import random
 
-architecture = [2, 5, 6]
+from pathlib import Path
 
-weights = [[[random.uniform(-0.5, 0.5) for _ in range(architecture[l-1])] for _ in range(architecture[l])] for l in range(1, len(architecture))]
-biases = [[random.uniform(-0.5, 0.5) for _ in range(architecture[l])] for l in range(1, len(architecture))]
+folders = [
+    "core",
+    "functions",
+    "training",
+    "architecture",
+    "analysis",
+    "datasets"
+]
 
-def relu(x):
-    return x if x > 0 else 0
+files = [
+    "main.py",
+    "core/network.py",
+    "core/layer.py",
+    "functions/activations.py",
+    "functions/losses.py",
+    "functions/optimizers.py",
+    "training/trainer.py",
+    "training/evaluator.py",
+    "architecture/manager.py",
+    "architecture/pruning.py",
+    "architecture/growth.py",
+    "analysis/metrics.py",
+    "analysis/neuron_analysis.py",
+    "datasets/datasets.py"
+]
 
-def forward(inputs):
-    global values
-    values = [inputs[:]]
-    for l in range(len(weights)):
-        current = [relu(sum(w * x for w, x in zip(neuron, values[-1])) + b) for neuron, b in zip(weights[l], biases[l])]
-        values.append(current)
-    print(values)
-    return values[-1]
+root = Path("NeuralNetwork")
 
-forward([0.1, 0.2])
+for folder in folders:
+    (root / folder).mkdir(parents=True, exist_ok=True)
 
-target = [1, 0, 1, 1, 0, 0]
+for file in files:
+    path = root / file
+    path.touch(exist_ok=True)
 
-deltas = [[(p - t) * relu(p) for p, t in zip(values[-1], target)]]
-for l in range(len(weights) - 1, 0, -1):
-    next_delta = [relu(a) * sum(weights[l][j][i] * deltas[0][j] for j in range(len(deltas[0]))) for i, a in enumerate(values[l])]
-    deltas.insert(0, next_delta)
-
-print(deltas)
+print("Project structure created!")

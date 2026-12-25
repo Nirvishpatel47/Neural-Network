@@ -11,11 +11,23 @@ class Neural_Network:
         self.t = 0
         self.weights = [[[random.uniform(-0.5, 0.5) for _ in range(architecture[l-1])] for _ in range(architecture[l])] for l in range(1, len(architecture))]
         self.biases = [[random.uniform(-0.5, 0.5) for _ in range(architecture[l])] for l in range(1, len(architecture))]
+        self.activations = [[] for _ in range(len(self.architecture) - 2)]
         if self.optimizer == "Adam":
             self.m_weights = [[[0.0 for _ in range(architecture[l-1])] for _ in range(architecture[l])] for l in range(1, len(architecture))]
             self.v_weights = [[[0.0 for _ in range(architecture[l-1])] for _ in range(architecture[l])] for l in range(1, len(architecture))]
             self.m_biases = [[0.0 for _ in range(architecture[l])] for l in range(1, len(architecture))]
             self.v_biases = [[0.0 for _ in range(architecture[l])] for l in range(1, len(architecture))]
+
+    @staticmethod
+    def correlation(a, b):
+        mean_a = sum(a) / len(a)
+        mean_b = sum(b) / len(b)
+
+        numerator = sum((x-mean_a)*(y-mean_b) for x, y in zip(a, b))
+
+        denominator = math.sqrt(sum((x-mean_a)**2 for x in a) * sum((y-mean_b)**2 for y in b))
+
+        return numerator / denominator if denominator != 0 else 0
 
     # Activation functions
     def activate(self, x):
@@ -44,6 +56,15 @@ class Neural_Network:
     # Mean squared error
     def loss(self, prediction, target):
         return sum((p - t) ** 2 for p, t in zip(prediction, target)) / len(target)
+
+    def evaluate(self, X, Y):
+        total_loss = 0
+
+        for inputs, target in zip(X, Y):
+            prediction = self.forward(inputs)
+            total_loss += self.loss(prediction, target)
+
+        return total_loss / len(X)
 
     # Backpropagation and gradient descent
     def backward(self, target):
@@ -84,12 +105,31 @@ class Neural_Network:
     # Train on complete dataset
     def fit(self, X, Y, epochs=1000, shuffle=True):
         for epoch in range(epochs):
+            self.activations = [
+                [[] for _ in range(self.architecture[l])]
+                for l in range(1, len(self.architecture) - 1)
+            ]
             indices = list(range(len(X)))
             if shuffle: random.shuffle(indices)
             total_loss = 0
             for i in indices:
                 total_loss += self.train(X[i], Y[i])
+                for l in range(1, len(self.architecture) - 1):
+                    for n, value in enumerate(self.values[l]):
+                        self.activations[l-1][n].append(value)
+
             if (epoch + 1) % 1 == 0: print(f"Epoch {epoch+1} | Loss: {total_loss / len(X):.6f}")
+
+        for l in range(len(self.activations)):
+            for i in range(len(self.activations[l])):
+                for j in range(i+1, len(self.activations[l])):
+                    similarity = self.correlation(
+                        self.activations[l][i],
+                        self.activations[l][j]
+                    )
+
+                    if similarity > 0.98:
+                        print(f"Layer {l+1}: Neurons {i} and {j} are similar")
 
     # Predict
     def predict(self, inputs):
@@ -107,7 +147,7 @@ Y = data.y
 data.info()
 data.describe()
 
-nn.fit(X, Y, epochs=100)
+nn.fit(X, Y, epochs=10)
 
 print(X[1], "-> ", nn.predict(X[1]))
 print(X[2], "-> ", nn.predict(X[2]))
